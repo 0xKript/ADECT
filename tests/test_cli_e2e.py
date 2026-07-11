@@ -44,7 +44,7 @@ def benchmark_server():
     port = _free_port()
     proc = subprocess.Popen(
         [sys.executable, "-c",
-         f"import sys; sys.path.insert(0, '{ROOT}'); "
+         f"import sys; sys.path.insert(0, {str(ROOT)!r}); "
          f"from benchmark.app import app; app.run(host='127.0.0.1', port={port}, debug=False, use_reloader=False)"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )

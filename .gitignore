@@ -1,0 +1,42 @@
+# ── Python ───────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+*.egg
+
+# ── Virtual environments ─────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ── Test / tooling caches ────────────────────────────────
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.cover
+
+# ── ADECT run output (generated) ─────────────────────────
+/reports/
+adect-report.json
+adect-report.md
+adect-report.html
+benchmark/hars/
+download/
+
+# ── Design scratch (banner screenshots — not part of the tool) ──
+PHOTOS/
+
+# ── OS / editors ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
