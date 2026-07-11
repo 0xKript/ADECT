@@ -1,0 +1,362 @@
+Metadata-Version: 2.4
+Name: adect
+Version: 2.1.0
+Summary: Evidence-driven engine that PROVES Broken Access Control (IDOR / horizontal & vertical privilege violations) in web applications and APIs.
+Author: ADECT
+License: MIT
+Keywords: security,idor,access-control,pentesting,owasp
+Classifier: Development Status :: 5 - Production/Stable
+Classifier: Intended Audience :: Information Technology
+Classifier: Topic :: Security
+Classifier: Programming Language :: Python :: 3
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Classifier: Programming Language :: Python :: 3.13
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: httpx>=0.27.0
+Requires-Dist: click>=8.1.0
+Requires-Dist: rich>=13.0.0
+Requires-Dist: pyyaml>=6.0
+Provides-Extra: proxy
+Requires-Dist: mitmproxy>=10.0.0; extra == "proxy"
+Provides-Extra: crawl
+Requires-Dist: playwright>=1.40.0; extra == "crawl"
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.23.0; extra == "dev"
+Requires-Dist: pytest-cov>=4.1.0; extra == "dev"
+Requires-Dist: flask>=3.0.0; extra == "dev"
+Requires-Dist: requests>=2.31.0; extra == "dev"
+
+# ADECT
+
+> Evidence-driven engine that **proves** (not guesses) Broken Access Control
+> — IDOR / horizontal & vertical privilege violations — in web applications
+> and APIs.
+
+**One-line thesis:** Existing access-control tools *guess* ("the response
+looks similar, maybe it's an IDOR"). ADECT *proves* — it only reports a
+violation when it can show one identity's private data inside another
+identity's response.
+
+---
+
+## What it does
+
+For every resource in the target, ADECT answers:
+
+> *"Can identity A reach a resource that belongs to identity B, when A has
+> no legitimate right to it?"*
+
+It detects **six classes** of access-control failure:
+
+| Class | Example |
+|---|---|
+| **Horizontal (IDOR)** | User A reads User B's invoice via `GET /api/invoices/{id}` |
+| **Vertical Privilege Escalation** | A regular user calls `GET /api/admin/users` (collection) |
+| **Vertical IDOR** | A regular user reads `GET /admin/users/{id}` (specific ID) |
+| **Cross-Tenant IDOR** | User in tenant_A reads `GET /orgs/tenant_B/projects/{proj}` |
+| **Role-Context IDOR** | A Viewer reads an Editor's project secrets (same tenant) |
+| **Unauthenticated Exposure** | Logged-out request retrieves `GET /api/orders/{id}` |
+
+---
+
+## The pipeline
+
+Seven stages. Each stage's output is the next stage's input.
+
+```
+1. Identity Provisioning   →  capture auth bundles (cookies + headers + CSRF)
+2. Capture & Surface Map   →  import HAR / proxy traffic, build endpoint map
+3. Identifier Harvesting   →  extract IDs from each identity's OWN traffic
+4. Ownership Graph         →  label resources: OWNED / SHARED / REFLECTION
+5. Cross-Access Execution  →  replay B's request with A's auth (clean swap)
+6. Differential Oracle     →  prove B's data is in A's response (or rule SECURE)
+7. Evidence & Reporting    →  curl repro + JSON / Markdown / HTML reports
+```
+
+The **differential oracle** is the heart. It walks a strict decision tree:
+
+```
+1. resp_A ≈ denied?           → SECURE (properly blocked)
+2. resp_A ≈ notfound?         → SECURE (or LOW INFO if 403/404 differential)
+3. resp_A success?
+   3a. contains B's data?     → CONFIRMED (proof: leaked fields listed)
+   3b. matches A's own data?  → SECURE (reflection — server ignored the ID)
+   3c. otherwise              → SUSPECTED (manual review appendix)
+4. unclassified               → REVIEW
+```
+
+---
+
+## Why it's trustworthy
+
+- **Evidence or it didn't happen.** A finding is only `CONFIRMED` when the
+  tool can exhibit B's distinctive private data inside A's response.
+- **Precision ≥ 99%, recall ≥ 95%** on the validation benchmark (achieved
+  **100% / 100%** in the current build — see below).
+- **Every finding is reproducible** — ships as a copy-paste `curl` command
+  plus the raw request/response pair.
+- **UUID wall broken** — valid identifiers come from each identity's own
+  traffic, never from blind enumeration.
+- **Safe by default** — read-only (GET/HEAD/OPTIONS) unless explicitly
+  opted in. Scope enforcement is non-negotiable.
+- **No feature bloat** — every module serves the core question.
+
+---
+
+## Benchmark results
+
+The built-in benchmark app has **23 endpoints** across six test classes,
+each with known ground truth: vulnerable, secure, and false-positive traps
+(reflection, shared, 403/404 differential, CSRF-protected, secure
+admin-tier, secure super-admin-tier, cross-tenant, role-context).
+
+```
+True Positives  (TP): 13   — all vulnerable endpoints found
+False Positives (FP):  0   — zero secure endpoints wrongly flagged
+True Negatives  (TN): 10   — all secure/trap endpoints correctly cleared
+False Negatives (FN):  0   — zero vulnerable endpoints missed
+
+Precision: 100.0%   (target: ≥99%)   ✓
+Recall:    100.0%   (target: ≥95%)   ✓
+```
+
+Per test class breakdown (all 100% / 100%):
+
+```
+Test class                TP  FP  TN  FN  Precision  Recall
+cross_tenant_idor          2   0   0   0    100.0%   100.0%
+horizontal_idor            3   0   6   0    100.0%   100.0%
+role_context_idor          1   0   0   0    100.0%   100.0%
+vertical_escalation        4   0   1   0    100.0%   100.0%
+vertical_idor              3   0   3   0    100.0%   100.0%
+```
+
+Run it yourself:
+
+```bash
+adect score
+```
+
+---
+
+## Installation
+
+```bash
+cd adect
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+---
+
+## Usage
+
+### Quick start — three ways
+
+#### Way 1: Score against the benchmark (fastest, 30 sec)
+
+```bash
+adect score
+```
+
+#### Way 2: Scan from a config file (recommended for real targets)
+
+```bash
+adect init my-target.yaml       # generate a sample config
+# edit my-target.yaml with your target, identities, HARs
+adect quick my-target.yaml -yA  # run the scan
+```
+
+#### Way 3: Explicit scan with short flags
+
+```bash
+adect scan -t https://app.example.com \
+  -i "user_A|user|session=abc|Authorization:Bearer tok_A|X-CSRF-Token|csrf_A" \
+  -i "user_B|user|session=def|Authorization:Bearer tok_B|X-CSRF-Token|csrf_B" \
+  -H user_A:user_A.har \
+  -H user_B:user_B.har \
+  -o ./reports -yA
+```
+
+### Short flags
+
+| Short | Long | Purpose |
+|---|---|---|
+| `-t` | `--target` | Target URL (auto-derives scope if `-s` omitted) |
+| `-s` | `--scope` | Scope rule (repeatable) |
+| `-i` | `--identity` | Identity spec, `|`-separated (repeatable) |
+| `-H` | `--har` | HAR file `label:path` (repeatable) |
+| `-o` | `--report-dir` | Report output dir |
+| `-f` | `--report-format` | `json,markdown,html` |
+| `-A` | `--all-formats` | Shortcut for all 3 formats |
+| `-r` | `--rps` | Requests per second per host |
+| `-R` | `--redact` | Mask PII in reports |
+| `-w` | `--write` | Allow POST/PUT/DELETE (DANGEROUS) |
+| `-n` | `--dry-run` | Preview matrix, no requests |
+| `-y` | `--i-am-authorized` | Affirm authorization (required) |
+| `-L` | `--liveness-path` | Path of the 'who am I' endpoint (default `/api/me`) |
+|     | `--verify-tls/--no-verify-tls` | Verify TLS certs (default off) |
+| `-v` | `--verbose` | Verbose output |
+
+### Config file (`adect quick`)
+
+```yaml
+# my-target.yaml
+target: https://app.example.com
+
+scope:
+  - app.example.com:/api/
+
+# Identity spec format: fields separated by '|'
+#   label|privilege|cookies|headers|csrf_header|csrf_value[|extra=...]
+# Use "-" to skip an optional field.
+# Optional v2 attributes (any order, trailing):
+#   admin_tier=none|staff|admin|super_admin
+#   tenants=acme,globex
+#   roles=acme:editor,globex:viewer
+identities:
+  - user_A|user|session=abc|Authorization:Bearer tok_A|X-CSRF-Token|csrf_A
+  - user_B|user|session=def|Authorization:Bearer tok_B|X-CSRF-Token|csrf_B
+  # Multi-tenant example:
+  # - user_C|user|-|Authorization:Bearer tok_C|-|-|tenants=globex|roles=globex:editor
+  # Admin example:
+  # - admin|admin|session=xyz|Authorization:Bearer tok_admin|X-CSRF-Token|csrf_admin|admin_tier=admin
+
+hars:
+  - user_A:user_A.har
+  - user_B:user_B.har
+
+report_format: json,markdown,html
+report_dir: ./reports
+rps: 5
+# redact: true
+# allow_state_changing: false
+# liveness_path: /api/me
+# verify_tls: false
+```
+
+Then: `adect quick my-target.yaml -yA`
+
+### Identity spec format
+
+```
+label|privilege|cookies|headers|csrf_header|csrf_value[|extra=...]
+```
+
+- `label`: any name (e.g. `user_A`, `admin`)
+- `privilege`: `anon` | `user` | `power_user` | `admin`
+- `cookies`: `k=v;k=v` or `-`
+- `headers`: `Name:Value;Name:Value` or `-` (header values may contain `:`)
+- `csrf_header`: header name (e.g. `X-CSRF-Token`) or `-`
+- `csrf_value`: the token value or `-`
+- Optional trailing `key=value` attributes:
+  - `admin_tier=none|staff|admin|super_admin`
+  - `tenants=acme,globex`
+  - `roles=acme:editor,globex:viewer`
+
+**Why `|`?** Header values almost always contain a colon (e.g.
+`Authorization:Bearer <token>`), so using `:` as a field separator would
+break parsing. The `|` separator is unambiguous.
+
+Anonymous identity: `anon|anon`.
+
+Example (multi-tenant editor):
+```
+user_C|user|-|Authorization:Bearer tok_C|-|-|tenants=globex|roles=globex:editor
+```
+
+### Dry run
+
+Preview the test matrix without sending:
+
+```bash
+adect scan ... --dry-run
+```
+
+### State-changing tests (DANGEROUS)
+
+By default ADECT only sends GET/HEAD/OPTIONS. To test POST/PUT/PATCH/DELETE:
+
+```bash
+adect scan ... --allow-state-changing --i-am-authorized
+```
+
+### Redaction
+
+Mask PII / secrets in reports:
+
+```bash
+adect scan ... --redact
+```
+
+### Score against the benchmark
+
+```bash
+adect score
+```
+
+---
+
+## Sample report
+
+See `download/adect-sample-reports/` for a real run's output:
+- `adect-report.json` — machine-readable
+- `adect-report.md` — human-readable
+- `adect-report.html` — formatted
+
+---
+
+## Architecture
+
+```
+adect/
+  models.py      — data contract (frozen dataclasses)
+  scope.py       — scope enforcement, safe-method gate, rate limiter
+  http.py        — httpx wrapper with policy enforcement
+  identity.py    — AuthBundle (atomic swap), liveness probe
+  capture.py     — HAR import, surface map, endpoint inference
+  harvest.py     — identifier extraction, noise rejection, format classification
+  graph.py       — ownership graph (OWNED / SHARED / REFLECTION labels)
+  crossfire.py   — matrix generation, clean auth swap, list-endpoint scan
+  oracle.py      — differential verdict engine (THE HEART)
+  evidence.py    — curl repro, redaction, dedup
+  report.py      — JSON + Markdown + HTML output
+  cli.py         — Click CLI
+
+benchmark/
+  app.py         — Flask target with known ground truth (6 test classes)
+  scoring.py     — scoring + confusion matrix (used by `adect score`)
+  test_*.py      — gate tests + CSRF end-to-end
+
+scripts/
+  generate_benchmark_hars.py — export HAR files from the benchmark app
+  generate_sample_reports.py — produce the sample reports in download/
+  score_benchmark.py          — thin wrapper around `adect score`
+  test_configs/
+    benchmark.yaml — example config targeting the local benchmark
+
+tests/
+  test_*.py      — unit tests for every module
+```
+
+---
+
+## Design principles (from the design plan)
+
+1. **Evidence or it didn't happen.**
+2. **Precision over recall.** A false positive destroys trust in every other finding.
+3. **Every finding is reproducible.**
+4. **Ground truth from observed traffic, not guesswork.**
+5. **Safe by default.** Read-only unless explicitly told otherwise.
+6. **No feature bloat.** Every module must serve the core question.
+
+---
+
+## License
+
+MIT

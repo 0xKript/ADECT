@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adect"
+version = "2.1.0"
+description = "Evidence-driven engine that PROVES Broken Access Control (IDOR / horizontal & vertical privilege violations) in web applications and APIs."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "ADECT" }]
+keywords = ["security", "idor", "access-control", "pentesting", "owasp"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Information Technology",
+    "Topic :: Security",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+
+dependencies = [
+    "httpx>=0.27.0",
+    "click>=8.1.0",
+    "rich>=13.0.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+proxy = ["mitmproxy>=10.0.0"]
+crawl = ["playwright>=1.40.0"]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=4.1.0",
+    "flask>=3.0.0",
+    "requests>=2.31.0",
+]
+
+[project.scripts]
+adect = "adect.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["adect*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "benchmark"]
+python_files = ["test_*.py"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: marks tests that run the full pipeline against the benchmark app",
+    "slow: marks tests that take more than 5 seconds",
+]

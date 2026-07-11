@@ -1,0 +1,39 @@
+# Config for testing adect quick against the local benchmark.
+#
+# Step 1 — start the benchmark app:
+#     python benchmark/app.py
+#     (or: python -c "from benchmark.app import app; app.run(port=5000)")
+#
+# Step 2 — generate HAR files (one per identity):
+#     python scripts/generate_benchmark_hars.py
+#
+# Step 3 — run the scan:
+#     adect quick scripts/test_configs/benchmark.yaml -yA
+#
+# Note: identity specs use the `|` field separator (NOT `:`).
+# Header values often contain colons (e.g. `Authorization:Bearer <token>`),
+# so `|` is unambiguous.
+
+target: http://127.0.0.1:5000
+
+scope:
+  - 127.0.0.1:/
+
+identities:
+  # Format: label|privilege|cookies|headers|csrf_header|csrf_value[|extra=...]
+  - user_A|user|session=sess_alice_4d2c|Authorization:Bearer tok_alice_7f3a|X-CSRF-Token|csrf_alice_9b1e
+  - user_B|user|session=sess_bob_5e3d|Authorization:Bearer tok_bob_8e4f|X-CSRF-Token|csrf_bob_0c2f
+  - admin|admin|session=sess_admin_0|Authorization:Bearer tok_admin_root|X-CSRF-Token|csrf_admin_1|admin_tier=admin
+
+# HAR files (label:path). Generate them with:
+#   python scripts/generate_benchmark_hars.py
+# Then point to where you saved them.
+hars:
+  - user_A:./benchmark/hars_live/user_A.har
+  - user_B:./benchmark/hars_live/user_B.har
+  - admin:./benchmark/hars_live/admin.har
+  - anon:./benchmark/hars_live/anon.har
+
+report_format: json,markdown,html
+report_dir: ./reports
+rps: 50
