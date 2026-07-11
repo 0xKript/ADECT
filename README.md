@@ -1,4 +1,4 @@
-<img width="487" height="290" alt="photo_2026-07-12_01-44-11" src="https://github.com/user-attachments/assets/d12474f4-b33f-4794-bc54-b562133e060a" />
+<img width="952" height="342" alt="image" src="https://github.com/user-attachments/assets/8e41abe0-10c6-4ff2-a8de-d7815d9f6f93" />
 
 
 <div align="center">
