@@ -1,3 +1,6 @@
+<img width="487" height="290" alt="photo_2026-07-12_01-44-11" src="https://github.com/user-attachments/assets/d12474f4-b33f-4794-bc54-b562133e060a" />
+
+
 <div align="center">
 
 # ⚡ ADECT
