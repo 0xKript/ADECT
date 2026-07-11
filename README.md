@@ -3,7 +3,7 @@
 
 <div align="center">
 
-# ⚡ ADECT
+#  ADECT
 
 ### The engine that **proves** Broken Access Control — instead of guessing it.
 
