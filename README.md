@@ -7,8 +7,6 @@
 *Evidence-driven detection of IDOR, horizontal & vertical privilege violations,*
 *cross-tenant and role-context leaks in web apps and APIs.*
 
-`v2.1.0` · Python ≥ 3.10 · Read-only by default
-
 </div>
 
 ---
