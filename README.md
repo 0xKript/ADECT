@@ -453,10 +453,7 @@ Told plainly, because a security tool that oversells itself can't be trusted:
 
 ## 📜 License
 
-_Add your license here._
-
-> Drop a `LICENSE` file in the repo root and state the license name in this
-> section — this space is intentionally left for you to fill in.
+This project is licensed under the terms described in the [LICENSE](LICENSE) file.
 
 ---
 
